@@ -833,10 +833,11 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---------- data loading ---------- */
-async function loadServers() {
+async function loadServers(prefetched) {
   const all = []; let stats = null;
-  for (const base of API_BASES) {
-    const data = await api(base, "/api/servers");
+  for (let i = 0; i < API_BASES.length; i++) {
+    const base = API_BASES[i];
+    const data = i === 0 && prefetched ? await prefetched : await api(base, "/api/servers");
     (data.servers || []).forEach(s => { state.baseOf[s.id] = base; all.push(s); });
     if (data.sysConfig) state.sysConfig = data.sysConfig;
     if (data.stats) {
@@ -1036,7 +1037,12 @@ async function init() {
     await route(); demoTick();
     return;
   }
+  let serversPromise = null;
   try {
+    if (API_BASES.length === 1) {
+      serversPromise = api(API_BASES[0], "/api/servers");
+      serversPromise.catch(() => {});
+    }
     state.config = await api(API_BASES[0], "/api/config");
   } catch (e) {
     if (e.message === "401") return;
@@ -1065,7 +1071,8 @@ async function init() {
   applySnow();
   try {
     await ensureTurnstile();
-    await loadServers();
+    if (serversPromise && c.turnstile_enabled !== true) await loadServers(serversPromise);
+    else await loadServers();
   } catch (e) {
     if (e.message === "401") return;
     if (e.status === 403) { // turnstile credential expired: re-verify once
