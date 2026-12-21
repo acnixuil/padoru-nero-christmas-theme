@@ -20,20 +20,22 @@ const state = {
   detail: null, history: [], hours: 6,
   wsList: [], wsPaused: false, reconnects: 0, renderTimer: null,
   search: "", group: "", sort: "default",
-  layout: localStorage.getItem("nero_layout") || "grid",
+  layout: localStorage.getItem("nero_layout") || "list",
   snow: (() => { const p = localStorage.getItem("nero_snow"); return p === null ? !matchMedia("(prefers-reduced-motion: reduce)").matches : p === "1"; })(),
   lang: "zh",
 };
 const I18N = {
   zh: { total:"服务器总数", online:"在线", offline:"离线", down:"总下行", up:"总上行",
-    mem:"内存", disk:"磁盘", load:"负载", uptime:"在线时长", traffic:"累计流量",
-    monthTraffic:"本月流量", expire:"到期", free:"免费", lastSeen:"最后上报",
+    mem:"内存", disk:"磁盘", load:"负载", uptime:"在线", traffic:"累计流量", flow:"流量",
+    downSpeed:"下行", upSpeed:"上行",
+    monthTraffic:"本月流量", expire:"到期", free:"免费", cost:"费用", lastSeen:"最后上报",
     back:"← 返回列表", cpuMem:"CPU / 内存", net:"网络速率", ping:"三网延迟", loss:"三网丢包",
     timeout:"超时", snowOn:"❄ 雪花：开", snowOff:"❄ 雪花：关", dark:"🌙 深色", light:"☀ 浅色",
     grid:"▦ 网格", list:"☰ 列表", threeNet:"三网延迟 · 丢包（近2小时）", pingShort:"延迟", lossShort:"丢包" },
   en: { total:"Servers", online:"Online", offline:"Offline", down:"Total ↓", up:"Total ↑",
-    mem:"Memory", disk:"Disk", load:"Load", uptime:"Uptime", traffic:"Traffic",
-    monthTraffic:"Monthly traffic", expire:"Expires", free:"Free", lastSeen:"Last seen",
+    mem:"Memory", disk:"Disk", load:"Load", uptime:"Uptime", traffic:"Traffic", flow:"Traffic",
+    downSpeed:"Down", upSpeed:"Up",
+    monthTraffic:"Monthly traffic", expire:"Expires", free:"Free", cost:"Cost", lastSeen:"Last seen",
     back:"← Back", cpuMem:"CPU / Memory", net:"Network", ping:"Latency", loss:"Packet loss",
     timeout:"Timeout", snowOn:"❄ Snow: On", snowOff:"❄ Snow: Off", dark:"🌙 Dark", light:"☀ Light",
     grid:"▦ Grid", list:"☰ List", threeNet:"Latency · Loss (last 2h)", pingShort:"Latency", lossShort:"Loss" },
@@ -52,6 +54,18 @@ function fmtBytes(b) {
   return b.toFixed(b >= 100 ? 0 : b >= 10 ? 1 : 2) + " " + u[i];
 }
 const fmtSpeed = b => fmtBytes(b) + "/s";
+function fmtBytes1(b) {
+  b = num(b); if (!b) return "0.0 B";
+  const u = ["B","KB","MB","GB","TB","PB"]; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(1) + " " + u[i];
+}
+function fmtTrafficPair(used, limit) {
+  return fmtBytes1(used) + "/" + fmtBytes1(limit);
+}
+function fmtMemGB(mb) {
+  return (num(mb) / 1024).toFixed(1) + " GB";
+}
 function fmtMB(mb) { // ram/disk are MB
   mb = num(mb);
   if (mb >= 1024 * 1024) return (mb / 1024 / 1024).toFixed(2) + " TB";
@@ -93,6 +107,35 @@ function gpuList(s) {
   let g = s.gpu_info;
   if (typeof g === "string") { try { g = JSON.parse(g); } catch (e) { return []; } }
   return Array.isArray(g) ? g : [];
+}
+function parseTrafficLimit(v) { // returns bytes, 0 = no limit
+  if (v === null || v === undefined) return 0;
+  if (typeof v === "number") return isFinite(v) && v > 0 ? v * 1073741824 : 0; // plain numbers are GB
+  const str = String(v).trim().toLowerCase();
+  if (!str || /^(unlimited|none|inf|∞|不限|无限制|无限|-1|0)$/.test(str)) return 0;
+  const m = str.match(/^([0-9]+(?:\.[0-9]+)?)\s*(tib|tb|t|gib|gb|g|mib|mb|m|kib|kb|k|b)?$/);
+  if (!m) return 0;
+  const n = parseFloat(m[1]);
+  if (!(n > 0)) return 0;
+  const unit = m[2];
+  if (!unit) return n * 1073741824;
+  const mult = { b:1, k:1024, kb:1024, kib:1024, m:1048576, mb:1048576, mib:1048576,
+    g:1073741824, gb:1073741824, gib:1073741824, t:1099511627776, tb:1099511627776, tib:1099511627776 };
+  return n * mult[unit];
+}
+function trafficUsedBytes(s) {
+  let rx = s.net_rx_monthly, tx = s.net_tx_monthly;
+  if (rx == null && tx == null) { rx = s.net_rx; tx = s.net_tx; }
+  rx = num(rx); tx = num(tx);
+  const type = String(s.traffic_calc_type || "total").toLowerCase();
+  if (type === "dl" || type === "down") return rx;
+  if (type === "ul" || type === "up") return tx;
+  if (type === "max") return Math.max(rx, tx);
+  return rx + tx;
+}
+function trafficInfo(s) {
+  const limit = parseTrafficLimit(s.traffic_limit);
+  return limit > 0 ? { used: trafficUsedBytes(s), limit: limit } : null;
 }
 
 /* ---------- auth / http ---------- */
@@ -341,8 +384,9 @@ function renderStats() {
 function meter(label, used, total, text) {
   const p = pct(used, total);
   const cls = p >= 90 ? "hot" : p >= 75 ? "warn" : "";
+  const val = (text ? '<span class="meter-main">' + text + "</span> · " : "") + p.toFixed(1) + "%";
   return '<div class="meter"><div class="meter-row"><span>' + label + '</span><b>' +
-    text + " · " + p.toFixed(1) + '%</b></div><div class="bar ' + cls +
+    val + '</b></div><div class="bar ' + cls +
     '"><i style="width:' + p.toFixed(1) + '%"></i></div></div>';
 }
 function latColor(v) {
@@ -389,17 +433,16 @@ function sparkline(s) {
     const timeout = pv === null;
     const latHtml = timeout
       ? '<b class="net-timeout">' + t("timeout") + "</b>"
-      : '<b style="color:' + latColor(num(pv)) + '">' + Math.round(num(pv)) + "ms</b>";
+      : '<b style="color:' + latColor(num(pv)) + '">' + Math.round(num(pv)) + "<small> ms</small></b>";
     const lossHtml = lv === false || lv === undefined ? "<span></span>"
       : '<b style="color:' + lossColor(lv === null ? null : num(lv)) + '">' +
-        (lv === null ? "100%" : (Math.round(num(lv) * 10) / 10) + "%") + "</b>";
-    return '<div class="net-row"><div class="net-line"><span class="net-name">' + esc(name) + "</span>" +
-      latHtml + lossHtml + '</div><div class="net-strips">' +
+        (lv === null ? "100" : Math.round(num(lv) * 10) / 10) + "<small> %</small></b>";
+    return '<div class="net-row"><div class="net-line"><div class="net-ping"><span class="net-name">' + esc(name) + "</span>" +
+      latHtml + '</div><div class="net-loss">' + lossHtml + '</div></div><div class="net-strips">' +
       blockStrip(pingPts, k, "ping", timeout) + blockStrip(lossPts, k, "loss", timeout) +
       "</div></div>";
   }).join("");
-  return '<div class="net-box"><div class="net-tip" aria-hidden="true"></div><div class="net-head"><span>' + t("threeNet") + '</span>' +
-    '<span class="net-cols"><i>' + t("pingShort") + "</i><i>" + t("lossShort") + "</i></span></div>" + rows + "</div>";
+  return '<div class="net-box"><div class="net-tip" aria-hidden="true"></div>' + rows + "</div>";
 }
 function pingRow(s) {
   const items = [];
@@ -411,6 +454,7 @@ function pingRow(s) {
 }
 function cardHTML(s) {
   const on = isOnline(s);
+  const isList = state.layout === "list";
   const region = String(s.region || "").toLowerCase();
   const flag = /^[a-z]{2}$/.test(region)
     ? '<img class="flag" src="/flags/' + region + '.svg" alt="' + esc(region.toUpperCase()) + '" onerror="this.remove()">'
@@ -420,26 +464,33 @@ function cardHTML(s) {
   const meta = [s.server_group, s.region, s.os, s.arch].filter(Boolean).map(esc).join(" · ");
   const price = state.sysConfig.show_price === false ? null : priceText(s);
   const expire = state.sysConfig.show_expire === false ? null : expireText(s);
-  const kv = [
-    ["↓ / ↑", fmtSpeed(s.net_in_speed) + " / " + fmtSpeed(s.net_out_speed)],
-    [t("traffic"), "↓" + fmtBytes(s.net_rx) + " ↑" + fmtBytes(s.net_tx)],
-    [t("load"), esc(s.load_avg || "-")],
-    [t("uptime"), on ? fmtUptime(s.boot_time) : t("lastSeen") + " " + fmtAgo(s.last_updated)],
-  ];
-  if (price) kv.push(["💰", esc(price)]);
-  if (expire) kv.push(["📅 " + t("expire"), esc(expire)]);
+  const traffic = trafficInfo(s);
+  const trafficCumulative = "↓" + fmtBytes(s.net_rx) + " ↑" + fmtBytes(s.net_tx);
+  const kv = [];
+  kv.push([t("upSpeed"), fmtSpeed(s.net_out_speed)]);
+  kv.push([t("downSpeed"), fmtSpeed(s.net_in_speed)]);
+  if (!traffic) kv.push([t("traffic"), trafficCumulative]);
+  kv.push([t("load"), esc(s.load_avg || "-")]);
+  kv.push([t("uptime"), on ? fmtUptime(s.boot_time) : t("lastSeen") + " " + fmtAgo(s.last_updated)]);
+  if (price) kv.push([t("cost"), esc(price)]);
+  if (expire) kv.push([t("expire"), esc(expire)]);
   const sp = sparkline(s);
-  const netHtml = sp ? sp : pingRow(s);
+  const netHtml = sp || pingRow(s);
+  const sideHtml = netHtml;
+  const metersHtml = '<div class="meter-grid">' +
+    meter("CPU", num(s.cpu), 100, (s.cpu_cores ? s.cpu_cores + "C" : "")) +
+    meter(t("mem"), num(s.ram_used), num(s.ram_total), fmtMemGB(s.ram_used) + "/" + fmtMemGB(s.ram_total)) +
+    meter(t("disk"), num(s.disk_used), num(s.disk_total), fmtMB(s.disk_used) + "/" + fmtMB(s.disk_total)) +
+    (traffic ? meter(t("flow"), traffic.used, traffic.limit, fmtTrafficPair(traffic.used, traffic.limit)) : "") +
+    "</div>";
   return '<article class="card' + (on ? "" : " offline") + '" data-id="' + esc(s.id) + '" tabindex="0" role="button">' +
     '<div class="card-head">' + flag + '<div class="card-name">' + esc(s.name || s.id) + "</div>" +
     '<span class="status ' + (on ? "on" : "off") + '"><span class="bulb"></span>' + (on ? t("online") : t("offline")) + "</span></div>" +
     '<div class="card-meta"><span>' + meta + "</span>" + tags + "</div>" +
-    '<div class="card-body' + (sp ? "" : " no-net") + '"><div class="card-primary">' +
-    meter("CPU", num(s.cpu), 100, num(s.cpu).toFixed(1) + "%" + (s.cpu_cores ? " · " + s.cpu_cores + "C" : "")) +
-    meter(t("mem"), num(s.ram_used), num(s.ram_total), fmtMB(s.ram_used) + " / " + fmtMB(s.ram_total)) +
-    meter(t("disk"), num(s.disk_used), num(s.disk_total), fmtMB(s.disk_used) + " / " + fmtMB(s.disk_total)) +
+    '<div class="card-body' + (sideHtml ? "" : " no-net") + '"><div class="card-primary">' +
+    metersHtml +
     '<div class="card-kv">' + kv.map(([k, v]) => "<div><span>" + k + "</span><b>" + v + "</b></div>").join("") + "</div>" +
-    "</div>" + netHtml + "</div></article>";
+    "</div>" + (sideHtml ? '<div class="card-side">' + sideHtml + "</div>" : "") + "</div></article>";
 }
 function visibleServers() {
   let list = state.servers.slice();
@@ -528,7 +579,7 @@ function renderDetail() {
     infoItem("系统", s.os) + infoItem("架构", s.arch) + infoItem("内核", s.kernel_version) +
     infoItem("CPU 型号", s.cpu_info) + infoItem("核心数", s.cpu_cores ? s.cpu_cores + " cores" : "") +
     infoItem("当前 CPU", num(s.cpu).toFixed(1) + "%") +
-    infoItem(t("mem"), fmtMB(s.ram_used) + " / " + fmtMB(s.ram_total) + " (" + pct(s.ram_used, s.ram_total).toFixed(1) + "%)") +
+    infoItem(t("mem"), fmtMemGB(s.ram_used) + " / " + fmtMemGB(s.ram_total) + " (" + pct(s.ram_used, s.ram_total).toFixed(1) + "%)") +
     infoItem("Swap", fmtMB(s.swap_used) + " / " + fmtMB(s.swap_total)) +
     infoItem(t("disk"), fmtMB(s.disk_used) + " / " + fmtMB(s.disk_total) + " (" + pct(s.disk_used, s.disk_total).toFixed(1) + "%)") +
     (s.disk ? infoItem("Disk IO", "R " + fmtSpeed(s.disk.read_bps) + " · W " + fmtSpeed(s.disk.write_bps) + " · util " + num(s.disk.util).toFixed(1) + "%") : "") +
@@ -555,8 +606,8 @@ function renderDetail() {
     RANGES.map(([h, label]) => '<button class="range-btn' + (state.hours === h ? " active" : "") +
       '" data-hours="' + h + '">' + label + "</button>").join("") + "</div></div>" +
     '<div class="detail-meters">' +
-    '<div class="detail-meter-card">' + meter("CPU", num(s.cpu), 100, num(s.cpu).toFixed(1) + "%" + (s.cpu_cores ? " · " + s.cpu_cores + "C" : "")) + "</div>" +
-    '<div class="detail-meter-card">' + meter(t("mem"), num(s.ram_used), num(s.ram_total), fmtMB(s.ram_used) + " / " + fmtMB(s.ram_total)) + "</div>" +
+    '<div class="detail-meter-card">' + meter("CPU", num(s.cpu), 100, (s.cpu_cores ? s.cpu_cores + "C" : "")) + "</div>" +
+    '<div class="detail-meter-card">' + meter(t("mem"), num(s.ram_used), num(s.ram_total), fmtMemGB(s.ram_used) + " / " + fmtMemGB(s.ram_total)) + "</div>" +
     '<div class="detail-meter-card">' + meter(t("disk"), num(s.disk_used), num(s.disk_total), fmtMB(s.disk_used) + " / " + fmtMB(s.disk_total)) + "</div>" +
     "</div>" +
     '<div class="info-panels">' +
@@ -886,23 +937,25 @@ function demoServers() {
     Object.assign({}, base, { id: "demo-1", name: "🎄 尼禄的圣诞树", region: "US", os: "Debian 13", arch: "x86_64",
       cpu: 18.4, cpu_cores: 4, cpu_info: "AMD EPYC", ram_used: 3100, ram_total: 8192, swap_used: 120, swap_total: 2048,
       disk_used: 42000, disk_total: 102400, net_in_speed: 1258291, net_out_speed: 734003,
-      net_rx: 536870912000, net_tx: 322122547200, net_rx_monthly: 42949672960, net_tx_monthly: 26843545600, ping: mkPing(20), loss: mkLoss(1) }),
+      net_rx: 536870912000, net_tx: 322122547200, net_rx_monthly: 322122547200, net_tx_monthly: 132070244352,
+      traffic_limit: "500GB", ping: mkPing(20), loss: mkLoss(1) }),
     Object.assign({}, base, { id: "demo-2", name: "❄ 雪花小屋", region: "JP", os: "Ubuntu 24.04", arch: "arm64", sort_order: 1,
       cpu: 63.2, cpu_cores: 2, cpu_info: "Ampere Altra", ram_used: 6900, ram_total: 8192, swap_used: 640, swap_total: 2048,
       disk_used: 88000, disk_total: 102400, net_in_speed: 5242880, net_out_speed: 3145728,
       net_rx: 1099511627776, net_tx: 879609302220, net_rx_monthly: 96636764160, net_tx_monthly: 75161927680,
-      price: "0", ping: mkPing(140), loss: mkLoss(0) }),
+      traffic_limit: "200GB", price: "0", ping: mkPing(140), loss: mkLoss(0) }),
     Object.assign({}, base, { id: "demo-3", name: "🎁 礼物盒子（离线）", region: "HK", os: "Debian 12", arch: "x86_64", sort_order: 2,
       cpu: 0, cpu_cores: 1, ram_used: 0, ram_total: 2048, swap_used: 0, swap_total: 1024,
       disk_used: 12000, disk_total: 20480, net_in_speed: 0, net_out_speed: 0,
       net_rx: 10737418240, net_tx: 8589934592, net_rx_monthly: 0, net_tx_monthly: 0,
-      last_updated: now - 86400000 * 2, ping_ct: null, ping_cu: false, ping_cm: false, ping_bd: false,
+      traffic_limit: "500GB", last_updated: now - 86400000 * 2,
+      ping_ct: null, ping_cu: false, ping_cm: false, ping_bd: false,
       loss_ct: null, loss_cu: false, loss_cm: false, loss_bd: false, ping: [], loss: [] }),
     Object.assign({}, base, { id: "demo-4", name: "⭐ 星星灯塔", region: "DE", os: "Alpine", arch: "x86_64", sort_order: 3,
       cpu: 7.9, cpu_cores: 8, cpu_info: "Intel Xeon", ram_used: 5200, ram_total: 16384, swap_used: 0, swap_total: 4096,
       disk_used: 150000, disk_total: 512000, net_in_speed: 262144, net_out_speed: 1048576,
       net_rx: 2199023255552, net_tx: 1649267441664, net_rx_monthly: 128849018880, net_tx_monthly: 107374182400,
-      price: "", expire_date: "", ping: mkPing(120), loss: mkLoss(100) }),
+      traffic_limit: "256GB", price: "", expire_date: "", ping: mkPing(120), loss: mkLoss(100) }),
   ];
 }
 function demoHistory() {
