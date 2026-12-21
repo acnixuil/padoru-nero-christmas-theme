@@ -392,8 +392,7 @@ function meter(label, used, total, text) {
 function latColor(v) {
   const light = document.body.classList.contains("light");
   if (v === null) return light ? "#d92b3a" : "#ff6b7a";
-  if (v < 80) return light ? "#1f8a4c" : "#40c074";
-  if (v < 160) return light ? "#1971c2" : "#5cb3ff";
+  if (v < 160) return light ? "#1f8a4c" : "#40c074";
   if (v < 300) return light ? "#d97706" : "#f5b921";
   return light ? "#d92b3a" : "#ff6b7a";
 }

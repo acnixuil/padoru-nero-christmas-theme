@@ -93,12 +93,12 @@ body.light .sky-glow{opacity:.25}
 @keyframes twinkle{from{filter:brightness(.78)}to{filter:brightness(1.28)}}
 
 /* Hero */
-.hero{position:relative; z-index:2; padding:88px 20px 6px}
+.hero{position:relative; z-index:2; padding:60px 20px 0}
 .hero-inner{position:relative; max-width:1240px; margin:0 auto; display:flex; gap:28px; align-items:flex-end; justify-content:space-between}
-.hero-text{flex:1 1 560px; min-width:280px; padding-bottom:26px}
+.hero-text{flex:1 1 560px; min-width:280px; padding-bottom:10px}
 .hero-badge{
   display:inline-flex; align-items:center; gap:7px;
-  padding:6px 14px; border-radius:999px;
+  padding:5px 13px; border-radius:999px;
   background:var(--chip); border:1px solid var(--chip-line);
   color:var(--gold-soft); font-size:12.5px; font-weight:600; letter-spacing:.35px;
   backdrop-filter:blur(10px);
@@ -110,31 +110,31 @@ body.light .hero-badge{color:var(--red-dark)}
   padding:1px 8px; font-size:11px; font-weight:800; letter-spacing:.4px;
 }
 .hero h1{
-  margin:14px 0 8px; font-size:clamp(34px,5vw,54px); font-weight:800;
+  margin:10px 0 6px; font-size:clamp(32px,4.2vw,48px); font-weight:800;
   line-height:1.1; letter-spacing:-.02em;
   text-shadow:0 6px 24px rgba(0,0,0,.32);
 }
 body.light .hero h1{text-shadow:0 2px 10px rgba(245,194,59,.28)}
-.hero-sub{margin:0 0 22px; color:var(--ink-dim); font-size:15.5px; line-height:1.55}
+.hero-sub{margin:0 0 14px; color:var(--ink-dim); font-size:15px; line-height:1.5}
 
 /* Hero Telemetry Stats */
-.stats{display:flex; flex-wrap:wrap; gap:10px; margin-bottom:18px}
+.stats{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:0}
 .stat{
   background:var(--chip); border:1px solid var(--chip-line);
-  border-radius:16px; padding:11px 16px; min-width:110px;
+  border-radius:14px; padding:8px 14px; min-width:104px;
   backdrop-filter:blur(12px);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 8px 20px rgba(0,0,0,.14);
   transition:transform .18s ease, border-color .18s ease;
 }
 body.light .stat{box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 6px 16px rgba(84,56,24,.07)}
 .stat:hover{transform:translateY(-2px); border-color:var(--gold)}
-.stat b{display:flex; align-items:center; gap:6px; font-size:21px; font-weight:800; color:var(--ink); line-height:1.2}
-.stat i{display:block; margin-top:3px; font-style:normal; font-size:12px; color:var(--ink-dim)}
+.stat b{display:flex; align-items:center; gap:6px; font-size:19px; font-weight:800; color:var(--ink); line-height:1.2}
+.stat i{display:block; margin-top:2px; font-style:normal; font-size:11.5px; color:var(--ink-dim)}
 .stat .dot{display:inline-block; width:8px; height:8px; border-radius:50%; flex:none}
 .stat .speed-arrow{font-size:14px; opacity:.85}
 
 .hero-actions{
-  position:absolute; top:-40px; right:0; z-index:4;
+  position:absolute; top:-14px; right:0; z-index:4;
   display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px;
 }
 .hero-actions .chip-btn{font-size:12px; padding:5px 11px; gap:5px; white-space:nowrap}
@@ -156,9 +156,9 @@ body.light .stat{box-shadow:inset 0 1px 0 rgba(255,255,255,.9), 0 6px 16px rgba(
 body.light .chip-admin{color:var(--red-dark)}
 
 /* Christmas Scene (Tree + Nero + Soft Snowdrift) */
-.scene{position:relative; flex:0 1 420px; min-width:270px; height:388px}
+.scene{position:relative; flex:0 1 360px; min-width:270px; height:276px}
 .tree-aura{
-  position:absolute; right:26px; top:22px; width:290px; height:290px; z-index:0; pointer-events:none;
+  position:absolute; right:22px; top:12px; width:225px; height:225px; z-index:0; pointer-events:none;
   background:radial-gradient(circle, rgba(255,212,82,.20) 0%, rgba(36,158,88,.14) 42%, transparent 72%);
   filter:blur(12px);
 }
@@ -172,7 +172,7 @@ body.light .scene-ground{
   background:radial-gradient(56% 100% at 54% 100%, rgba(255,255,255,.92) 0%, rgba(232,244,252,.55) 56%, rgba(232,244,252,0) 82%);
 }
 .tree{
-  position:absolute; right:0; bottom:-6px; height:386px; width:auto; z-index:1;
+  position:absolute; right:0; bottom:-4px; height:274px; width:auto; z-index:1;
   filter:drop-shadow(0 16px 22px rgba(0,0,0,.32));
 }
 body.light .tree{filter:drop-shadow(0 14px 18px rgba(45,78,60,.18))}
@@ -186,7 +186,7 @@ body.light .tree{filter:drop-shadow(0 14px 18px rgba(45,78,60,.18))}
 .tree .bulbs circle:nth-child(4n+4){fill:#ffb3c6; filter:drop-shadow(0 0 4px #ffb3c6); animation-delay:1.05s}
 
 .nero-wrap{
-  position:absolute; left:0; bottom:10px; width:168px; z-index:2;
+  position:absolute; left:auto; right:200px; bottom:2px; width:132px; z-index:2;
   background:none; border:0; cursor:pointer; padding:0;
   transition:transform .2s cubic-bezier(.34,1.56,.64,1);
 }
@@ -214,7 +214,7 @@ body.light .tree{filter:drop-shadow(0 14px 18px rgba(45,78,60,.18))}
 }
 
 /* Main container */
-.wrap{position:relative; z-index:2; max-width:1280px; margin:0 auto; padding:12px 20px 36px}
+.wrap{position:relative; z-index:2; max-width:1280px; margin:0 auto; padding:10px 20px 36px}
 .banner[hidden]{display:none}
 .banner{
   background:linear-gradient(95deg,#a61e2e,#d92b3a); color:#fff; border-radius:16px;
@@ -230,7 +230,7 @@ body.light .tree{filter:drop-shadow(0 14px 18px rgba(45,78,60,.18))}
 /* Unified Toolbar */
 .toolbar{
   display:flex; gap:10px; flex-wrap:wrap; align-items:center;
-  margin-bottom:20px; padding:10px; border-radius:20px;
+  margin-bottom:14px; padding:8px 10px; border-radius:20px;
   background:var(--surface); border:1px solid var(--line);
   backdrop-filter:blur(14px); box-shadow:var(--shadow);
 }
@@ -513,16 +513,37 @@ body.light .overlay-btn.ghost{color:var(--red-dark); border-color:var(--red)}
   .hero-actions{top:-38px; right:0; gap:6px}
   .hero-actions .chip-btn{font-size:11.5px; padding:4px 9px}
   .scene{flex:none; width:100%; height:292px}
-  .hero-text{padding-bottom:4px}
+  .hero-text{flex:0 0 auto; padding-bottom:4px}
   .hero-badge{font-size:11.5px; padding:5px 11px}
   .tree{height:288px; right:2%}
-  .nero-wrap{width:126px; left:2%}
+  .nero-wrap{width:126px; left:auto; right:calc(2% + 210px); bottom:2px}
   .cards{grid-template-columns:1fr}
   .detail-meters,.info-panels,.chart-grid{grid-template-columns:1fr}
   .detail-kv{grid-template-columns:1fr}
   .detail-card{padding:18px 16px}
   .toolbar{padding:8px}
   .toolbar select,.layout-btn{flex:1 1 auto}
+}
+@media (max-width:380px){
+  .nero-wrap{width:112px}
+}
+@media (min-width:861px) and (max-height:800px){
+  .hero{padding:54px 20px 0}
+  .hero-actions{top:-8px}
+  .hero-badge{padding:4px 12px; font-size:12px}
+  .hero h1{margin:8px 0 4px; font-size:clamp(30px,3.8vw,42px)}
+  .hero-sub{margin-bottom:10px; font-size:14px; line-height:1.45}
+  .stats{gap:6px}
+  .stat{padding:7px 12px; min-width:96px}
+  .stat b{font-size:18px}
+  .stat i{font-size:11px; margin-top:1px}
+  .hero-text{padding-bottom:6px}
+  .scene{flex-basis:320px; height:224px}
+  .tree{height:222px}
+  .tree-aura{right:18px; top:8px; width:190px; height:190px}
+  .nero-wrap{width:112px; right:164px; bottom:2px}
+  .wrap{padding-top:8px}
+  .toolbar{padding:6px 8px; margin-bottom:10px}
 }
 @media (prefers-reduced-motion:reduce){
   .lights .bulb-node,.tree .star,.tree .star-halo,.tree .bulbs circle,.status .bulb{animation:none}
